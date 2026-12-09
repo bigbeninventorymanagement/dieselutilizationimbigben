@@ -263,7 +263,7 @@ input:disabled,select:disabled,textarea:disabled{opacity:.62;cursor:not-allowed}
 .dur .loc b{min-width:70px;display:inline-block;border-bottom:1px solid #000;font-weight:700}
 .dur table{border-collapse:collapse;width:100%;font-size:10px}
 .dur th,.dur td{border:1px solid #000;padding:3px 5px;vertical-align:middle;color:#000;background:#fff}
-.dur th{background:#d9d9d9;font-weight:700;text-align:center;font-style:italic}
+.dur th{background:#fff;font-weight:400;text-align:center;font-style:italic}
 .dur td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dur td.c{text-align:center}
 .dur .yl{background:#ffff00!important;font-weight:700}
@@ -271,8 +271,15 @@ input:disabled,select:disabled,textarea:disabled{opacity:.62;cursor:not-allowed}
 .dur .neg{color:#c00000}
 .dur .foot{display:grid;grid-template-columns:1fr 340px;gap:30px;margin-top:14px;align-items:start}
 .dur .sig{display:grid;gap:26px;font-size:10.5px}
-.dur .sig div{width:260px}
-.dur .sig .line{border-top:1px solid #000;padding-top:2px;font-weight:700;text-transform:uppercase}
+.dur .sig .sg{display:grid;grid-template-columns:90px 220px;align-items:end;gap:8px;margin-top:22px}
+.dur .sig .sg span{font-style:italic}
+.dur .sig .line{border-top:1px solid #000;padding-top:2px;text-align:center}
+.dur .dk{background:#3f4a4f!important;width:12px;padding:0}.dur th.dkh{width:12px;padding:0}
+.dur .tl{background:#cfeee8!important}
+.dur td.nb,.dur th.nb{border:0!important;background:transparent!important}
+.dur tr.tot td{font-weight:700}
+.dur .mr th.l{text-align:left}
+.dur .mr td.md{border:2px solid #c00000!important;font-weight:700}
 .dur .mr th{font-style:normal}
 .dur tr.formhd>th{border:0!important;background:#fff!important;font-style:normal;font-weight:400;text-align:left;padding:0 0 2px}
 .subtabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
@@ -296,6 +303,7 @@ input:disabled,select:disabled,textarea:disabled{opacity:.62;cursor:not-allowed}
 .rep tr.sub td{background:#ffff00!important;font-weight:700}
 .rep tr.unit td{background:#f6f8fb!important;font-weight:700;border-top:1.5px solid #555!important}
 .rep tr.vtot td{font-weight:700;font-style:italic}
+.rs-split{font-size:.85em;color:#555;white-space:normal;max-width:220px}
 .rep tr.tot td{background:#d9d9d9!important;font-weight:700;font-size:10.5px}
 .rep tr.formhd>th{border:0!important;background:#fff!important;font-weight:400;text-align:left;padding:0 0 4px}
 .rep .rh{display:grid;grid-template-columns:150px 1fr 150px;align-items:center}
@@ -898,7 +906,7 @@ window.dispatchEvent(new Event("dus-ready"));
       <p class="meta" id="gr-lead" style="margin:0 0 10px"></p>
       <div class="kpis" id="gr-kpis" style="margin-bottom:16px"></div>
       <div id="gr-out"></div>
-      <p class="meta" style="margin-top:12px">Tabs: any business unit with Asphalt, or starting with BBA → Asphalt Plant; trucking (JLS Trucking, Omar Trucking) → Others; starting with BBB or BP, or with RMC → Batching Plant; Big Ben Logistics, Raw Material Processing or RMP → RMP Plant · Logistic; every other business unit and project → Site. Groups: TM, Service, Equipment, Operation or Truck in the business unit decides first (for example BBB/OPERATION/TM is TM), otherwise the vehicle type in the vehicle list. Dates are calendar dates, as in the Consumption Log (the DUR uses the 6:00 AM report day). Km, hrs and rates count only good readings on the unit's own meter; ⚠ marks a flagged reading. Remarks: DEFECTIVE when the odometer or hour meter reading is ticked ⚠ on the issuance, or did not move forward (closing not above opening); otherwise GOOD or OVER for the unit's own meter against its standard rate (or the default max rate in Tank settings). Every load is listed under its vehicle with the liters loaded, the opening and closing reading and its own remark; the vehicle's total line shows the count of each remark.</p>
+      <p class="meta" style="margin-top:12px">Tabs: any business unit with Asphalt, or starting with BBA → Asphalt Plant; trucking (JLS Trucking, Omar Trucking) → Others; starting with BBB or BP, or with RMC → Batching Plant; Big Ben Logistics, Raw Material Processing or RMP → RMP Plant · Logistic; every other business unit and project → Site. Groups: TM, Service, Equipment, Operation or Truck in the business unit decides first (for example BBB/OPERATION/TM is TM), otherwise the vehicle type in the vehicle list. Dates are calendar dates, as in the Consumption Log (the DUR uses the 6:00 AM report day). Km, hrs and rates count only good readings on the unit's own meter; ⚠ marks a flagged reading. Remarks: DEFECTIVE when the odometer or hour meter reading is ticked ⚠ on the issuance, or did not move forward (closing not above opening); otherwise GOOD or OVER for the unit's own meter against its standard rate (or the default max rate in Tank settings). Every load is listed under its vehicle with the liters loaded, the opening and closing reading and its own remark; the vehicle's total line shows the count of each remark. Split requisition slip: when the same RS # is on two or more issuances for the same vehicle (charged to different business units, or served from both plants), the loads count as one fill for the rate (liters added together over one run of the meter); each part carries its share of the km or hours by its liters, so a charge split between Batching and Asphalt shows in both tabs with the same L/km; the split shows under the issuance #.</p>
     </div>
   </section>
 
@@ -1152,15 +1160,43 @@ function slipRuns(i){
   const hrs=has(i.hrOpen)&&has(i.hrClose)&&num(i.hrClose)>num(i.hrOpen)?num(i.hrClose)-num(i.hrOpen):null;
   return{km,hrs,kmFlag:!!(i.odoOpenFlag||i.odoCloseFlag),hrFlag:!!(i.hrOpenFlag||i.hrCloseFlag)};
 }
-function rateOf(i,u){
-  const x=slipRuns(i),L=num(i.liters);
+// Split requisition slip: one RS for the same vehicle served from both plants, as separate issuances.
+// The loads count as one fill for the rate: liters added together over the run from the earliest opening to the
+// latest closing reading (the same readings on both parts, or readings on one part only, both work).
+// Parts are grouped by RS number + vehicle + date. An RS without a real number (N/A, NONE, 0) never groups.
+const rsKey=i=>{const r=String(i.reqNo||"").toUpperCase().replace(/[^A-Z0-9]+/g,"");
+  if(!r||!/[1-9]/.test(r)||!i.unitId)return"";return r+"|"+i.unitId+"|"+(i.date||"")};
+let rsIndex=null;
+function rsParts(i,excludeId){const k=rsKey(i);if(!k)return[];if(!rsIndex)computeRates();
+  return(rsIndex[k]||[]).filter(j=>j.id!==excludeId&&j.id!==i.id)}
+function groupRuns(list){
+  const span=(o,c)=>{const v=list.filter(i=>has(i[o])&&has(i[c])&&num(i[c])>num(i[o]));return v.length?Math.max(...v.map(i=>num(i[c])))-Math.min(...v.map(i=>num(i[o]))):null};
+  // Defective for the whole RS when any part has a ticked reading, or readings that did not move forward.
+  const def=(o,c,f1,f2)=>list.some(i=>((i[f1]||i[f2])&&(has(i[o])||has(i[c])))||(has(i[o])&&has(i[c])&&num(i[c])<=num(i[o])&&num(i.liters)>0));
+  // kmFlag/hrFlag follow the same test, so every total and remark leaves a defective split run out alike.
+  const kmDef=def("odoOpen","odoClose","odoOpenFlag","odoCloseFlag"),hrDef=def("hrOpen","hrClose","hrOpenFlag","hrCloseFlag");
+  return{km:span("odoOpen","odoClose"),hrs:span("hrOpen","hrClose"),kmFlag:kmDef,hrFlag:hrDef,kmDef,hrDef}}
+const splitNote=r=>r&&r.split?r.split.parts.map(p=>(p.plant||"")+" #"+(p.slipNo||"")+" "+fmt(p.liters,2)+" L").join(" + ")+" = "+fmt(r.split.L,2)+" L":"";
+function rateOf(i,u,parts){
+  const list=parts&&parts.length?[i,...parts]:null;
+  const x=list?groupRuns(list):slipRuns(i),L=list?list.reduce((a,j)=>a+num(j.liters),0):num(i.liters);
   const r={...x,rKm:x.km?L/x.km:null,rHr:x.hrs?L/x.hrs:null,kind:null,rate:null,delta:null,flag:"na",flagged:false};
+  if(list)r.split={key:rsKey(i),n:list.length,L,parts:list.slice().sort((a,b)=>sortKey(a).localeCompare(sortKey(b))).map(j=>({id:j.id,plant:j.plant,slipNo:j.slipNo,liters:num(j.liters)}))};
   let k=kindOf(u);if(!(k==="km"?x.km:x.hrs))k=x.km?"km":x.hrs?"hr":null;
-  if(k){r.kind=k;r.delta=k==="km"?x.km:x.hrs;r.rate=L/r.delta;r.flagged=k==="km"?x.kmFlag:x.hrFlag;r.flag=r.flagged?"flag":flagFor(u,r.rate,k)}
+  if(k){r.kind=k;r.delta=k==="km"?x.km:x.hrs;r.rate=L/r.delta;r.flagged=k==="km"?(list?x.kmDef:x.kmFlag):(list?x.hrDef:x.hrFlag);r.flag=r.flagged?"flag":flagFor(u,r.rate,k)}
   return r;
 }
 let ratesCache=null;
-function computeRates(){if(ratesCache)return ratesCache;const out={};allIss().forEach(i=>{out[i.id]=rateOf(i,unitById(i.unitId))});return ratesCache=out}
+function computeRates(){if(ratesCache)return ratesCache;const out={},all=allIss(),g={};rsIndex=g;
+  all.forEach(i=>{const k=rsKey(i);if(k)(g[k]=g[k]||[]).push(i)});
+  all.forEach(i=>{const k=rsKey(i),ps=k&&g[k].length>1?g[k].filter(j=>j.id!==i.id):null;out[i.id]=rateOf(i,unitById(i.unitId),ps)});
+  return ratesCache=out}
+// Totals: each part of a split RS carries its share of the run, by its share of the liters. Both parts together
+// give the whole run; one part alone (e.g. only the Batching charge in the Batching tab) gives the same L/km.
+const runShare=x=>!x.r.split?1:x.r.split.L>0?num(x.i.liters)/x.r.split.L:1/x.r.split.n;
+function addRun(seen,x,km,hrs,acc){const l=num(x.i.liters),f=runShare(x);
+  if(km){acc.km+=km*f;acc.kmL+=l}
+  if(hrs){acc.hrs+=hrs*f;acc.hrL+=l}}
 function limitFor(u,kind){
   if(!u)return null;kind=kind||kindOf(u);
   if(num(u.stdRate)>0&&kind===kindOf(u))return{v:num(u.stdRate),kind:"std"};
@@ -1178,6 +1214,7 @@ function flagFor(u,rate,k){
 // otherwise the rate against the unit's standard or the default max rate.
 function meterStatus(i,u,r,k){
   const o=k==="km"?i.odoOpen:i.hrOpen,c=k==="km"?i.odoClose:i.hrClose,fl=k==="km"?r.kmFlag:r.hrFlag,rate=k==="km"?r.rKm:r.rHr;
+  if(r.split){if(k==="km"?r.kmDef:r.hrDef)return"flag";return rate==null?"na":flagFor(u,rate,k)}
   if(fl&&(has(o)||has(c)))return"flag";
   if(has(o)&&has(c)&&num(c)<=num(o)&&num(i.liters)>0)return"flag";
   return rate==null?"na":flagFor(u,rate,k);
@@ -1197,12 +1234,13 @@ function lastReadings(unitId,exceptId){
   return{odo,hr,date};
 }
 function monthSummary(month){
-  const rates=computeRates();const rows={};
+  const rates=computeRates();const rows={},seen=new Set();
   scoped(allIss()).filter(i=>String(i.date).startsWith(month)).forEach(i=>{
     const k=i.unitId;
     const row=rows[k]=rows[k]||{u:unitById(k),code:i.unitCode,unitId:k,fills:0,liters:0,delta:0,ratedL:0};
     row.fills++;row.liters+=num(i.liters);row.cost=(row.cost||0)+costOf(i).amount;
-    const r=rates[i.id];if(r&&r.delta&&!r.flagged&&r.kind===kindOf(row.u)){row.delta+=r.delta;row.ratedL+=num(i.liters)}
+    const r=rates[i.id];if(r&&r.delta&&!r.flagged&&r.kind===kindOf(row.u)){
+      row.delta+=r.delta*runShare({i,r});row.ratedL+=num(i.liters)}   // split RS: each part its share of the run
   });
   return Object.values(rows).map(r=>{
     r.rate=r.delta&&r.ratedL?r.ratedL/r.delta:null;
@@ -1279,7 +1317,7 @@ function renderDash(){
     else if(t.reo&&t.st<=t.reo)al.push(["bad",`${p.name}: stock is ${fmt(t.st)} L, at or below the ${fmt(t.reo)} L reorder level. Schedule a delivery.`]);});
   sum.filter(r=>r.flag==="bad").forEach(r=>al.push(["bad",`${r.u.code}: ${rateFmt(r.rate,r.u)}, above the ${limitText(r.u)} limit. Check for leaks, idling or pilferage.`]));
   sum.filter(r=>r.flag==="warn"&&r.var!=null).forEach(r=>al.push(["warn",`${r.u.code}: ${Math.round(r.var*100)}% above standard this month.`]));
-  const noMeter=issM.filter(i=>{const x=slipRuns(i);return !x.km&&!x.hrs}).length;
+  const noMeter=issM.filter(i=>{const x=computeRates()[i.id]||slipRuns(i);return !x.km&&!x.hrs}).length;
   const pend=scoped(S.adjReq).filter(r=>adjStatus(r)==="pending").length;
   if(pend)al.push(["warn",`${pend} stock adjustment request${pend===1?"":"s"} waiting for approval.`]);
   if(noMeter)al.push(["warn",`${noMeter} slip${noMeter===1?"":"s"} this month have no meter reading, so consumption cannot be checked.`]);
@@ -1336,19 +1374,22 @@ function updateIssueHint(){
 }
 function formSlip(){return{liters:$("#is-liters").value,odoOpen:$("#is-odo-o").value,odoClose:$("#is-odo-c").value,hrOpen:$("#is-hr-o").value,hrClose:$("#is-hr-c").value,odoOpenFlag:$("#is-odo-of").checked,odoCloseFlag:$("#is-odo-cf").checked,hrOpenFlag:$("#is-hr-of").checked,hrCloseFlag:$("#is-hr-cf").checked}}
 function updatePreview(){
-  const f=formSlip(),u=issueUnit(),x=slipRuns(f);
+  const f=formSlip(),u=issueUnit();
+  const parts=u?rsParts({reqNo:$("#is-req").value,unitId:u.id,date:$("#is-date").value},editId("issuances")):[],x=parts.length?groupRuns([f,...parts]):slipRuns(f);
   const out=(id,v,unit)=>{const o=$(id);o.textContent=v!=null?fmt(v,1)+" "+unit:"auto";o.classList.toggle("has",v!=null)};
   out("#is-km",x.km,"km");out("#is-hrs",x.hrs,"hrs");
   const bits=[];
   if(has(f.odoOpen)&&has(f.odoClose)&&num(f.odoClose)<num(f.odoOpen))bits.push(`<span class="pill bad">Odo closing is lower than opening</span>`);
   if(has(f.hrOpen)&&has(f.hrClose)&&num(f.hrClose)<num(f.hrOpen))bits.push(`<span class="pill bad">Hr closing is lower than opening</span>`);
+  if(parts.length)bits.push(`<span class="pill warn">Split RS ${esc($("#is-req").value.trim())}: also ${esc(parts.map(p=>(p.plant||"")+" #"+(p.slipNo||"")+" "+fmt(p.liters,2)+" L").join(", "))}. The rate counts the loads together; use the same meter readings, or leave them blank on this part.</span>`);
+  const sameAsPart=(k,v)=>parts.some(p=>has(p[k])&&Math.abs(num(p[k])-num(v))<=0.05);
   if(u){const lr=lastReadings(u.id,editId("issuances"));
-    if(has(f.odoOpen)&&lr.odo!=null&&Math.abs(num(f.odoOpen)-lr.odo)>0.05)bits.push(`<span class="pill warn">Odo opening differs from last recorded ${esc(fmt(lr.odo,1))}</span>`);
-    if(has(f.hrOpen)&&lr.hr!=null&&Math.abs(num(f.hrOpen)-lr.hr)>0.05)bits.push(`<span class="pill warn">Hr opening differs from last recorded ${esc(fmt(lr.hr,1))}</span>`);}
+    if(has(f.odoOpen)&&lr.odo!=null&&!sameAsPart("odoOpen",f.odoOpen)&&Math.abs(num(f.odoOpen)-lr.odo)>0.05)bits.push(`<span class="pill warn">Odo opening differs from last recorded ${esc(fmt(lr.odo,1))}</span>`);
+    if(has(f.hrOpen)&&lr.hr!=null&&!sameAsPart("hrOpen",f.hrOpen)&&Math.abs(num(f.hrOpen)-lr.hr)>0.05)bits.push(`<span class="pill warn">Hr opening differs from last recorded ${esc(fmt(lr.hr,1))}</span>`);}
   const pl=$("#is-plant").value;
   if(pl&&num(f.liters)>0){const F=fifo().plants[pl];let need=num(f.liters),amt=0;for(const L of F.layers){if(need<=0)break;const t=Math.min(need,L.left);amt+=t*L.price;need-=t}if(need>0)amt+=need*F.lastPrice;
     bits.push(`<span>FIFO cost <b>${esc(peso(amt))}</b> (${esc(peso(amt/num(f.liters)))} / L)</span>`);if(need>0)bits.push(`<span class="pill warn">Exceeds ${esc(plantName(pl))} stock</span>`);}
-  if(num(f.liters)>0&&(x.km||x.hrs)){const r=rateOf(f,u);
+  if(num(f.liters)>0&&(x.km||x.hrs)){const r=rateOf(f,u,parts.length?parts:null);
     if(r.rKm!=null)bits.push(`<span>${esc(rateK(r.rKm,"km"))}</span>`);
     if(r.rHr!=null)bits.push(`<span>${esc(rateK(r.rHr,"hr"))}</span>`);
     if(r.kind&&r.flag!=="na")bits.push(`<span class="pill ${PILL[r.flag]}">${FLAG[r.flag]}</span>`);}
@@ -1374,7 +1415,7 @@ function renderLogs(){
   const rates=computeRates();const list=filteredIssuances();const tl=list.reduce((a,i)=>a+num(i.liters),0);
   const rd=(o,c,f1,f2)=>has(o)||has(c)?`${has(o)?esc(fmt(o,1)):"—"}${f1?" ⚠":""} → ${has(c)?esc(fmt(c,1)):"—"}${f2?" ⚠":""}`:"—";
   $("#il-tbl").innerHTML=list.length?`<thead><tr><th>Date</th><th>Time</th><th>Plant</th><th>Issuance #</th><th>Req. slip #</th><th>Plate no.</th><th>Vehicle / equipment</th><th class="n">Liters</th><th class="n">₱ / L</th><th class="n">Cost</th><th class="n">Odometer</th><th class="n">Km</th><th class="n">Hr meter</th><th class="n">Hrs</th><th class="n">L/km</th><th class="n">L/hr</th><th>Status</th><th>Driver / operator</th><th>Business unit / site</th><th>Project location</th><th>Notes</th><th>Encoded by</th><th></th></tr></thead><tbody>${
-    list.map(i=>{const u=unitById(i.unitId),r=rates[i.id]||{};return `<tr><td class="code">${esc(i.date)}</td><td class="code">${esc(i.time||"")}</td><td><span class="chip">${esc(i.plant||"—")}</span></td><td class="code">${esc(i.slipNo||"")}</td><td>${esc(i.reqNo||"")}</td><td class="code">${esc(u?u.plate||"—":i.unitCode||"")}</td><td>${esc(i.equipment||(u?u.name:""))}</td><td class="n">${fmt(i.liters,2)}</td><td class="n">${costOf(i).perL?fmt(costOf(i).perL,2):"—"}${costOf(i).short?" ⚠":""}</td><td class="n">${peso(costOf(i).amount)}</td><td class="n">${rd(i.odoOpen,i.odoClose,i.odoOpenFlag,i.odoCloseFlag)}</td><td class="n">${r.km?fmt(r.km,1):"—"}</td><td class="n">${rd(i.hrOpen,i.hrClose,i.hrOpenFlag,i.hrCloseFlag)}</td><td class="n">${r.hrs?fmt(r.hrs,1):"—"}</td><td class="n">${r.rKm!=null?fmt(r.rKm,3):"—"}</td><td class="n">${r.rHr!=null?fmt(r.rHr,2):"—"}</td><td><span class="pill ${PILL[r.flag||"na"]}">${FLAG[r.flag||"na"]}</span></td><td>${esc(i.operator||"")}</td><td>${esc(i.site||"")}</td><td>${esc(i.location||"")}</td><td>${esc(i.remarks||"")}</td><td class="muted">${esc(i.encodedBy||nameOf(i.by))}</td><td style="white-space:nowrap">${editBtns("issuances",i)}${delBtns("issuances",i.id)}</td></tr>`+histRow("issuances",i)}).join("")
+    list.map(i=>{const u=unitById(i.unitId),r=rates[i.id]||{};return `<tr><td class="code">${esc(i.date)}</td><td class="code">${esc(i.time||"")}</td><td><span class="chip">${esc(i.plant||"—")}</span></td><td class="code">${esc(i.slipNo||"")}</td><td>${esc(i.reqNo||"")}${r.split?` <span class="pill warn" title="${esc(splitNote(r))}">split ${r.split.n}</span>`:""}</td><td class="code">${esc(u?u.plate||"—":i.unitCode||"")}</td><td>${esc(i.equipment||(u?u.name:""))}</td><td class="n">${fmt(i.liters,2)}</td><td class="n">${costOf(i).perL?fmt(costOf(i).perL,2):"—"}${costOf(i).short?" ⚠":""}</td><td class="n">${peso(costOf(i).amount)}</td><td class="n">${rd(i.odoOpen,i.odoClose,i.odoOpenFlag,i.odoCloseFlag)}</td><td class="n">${r.km?fmt(r.km*runShare({i,r}),1):"—"}</td><td class="n">${rd(i.hrOpen,i.hrClose,i.hrOpenFlag,i.hrCloseFlag)}</td><td class="n">${r.hrs?fmt(r.hrs*runShare({i,r}),1):"—"}</td><td class="n">${r.rKm!=null?fmt(r.rKm,3):"—"}</td><td class="n">${r.rHr!=null?fmt(r.rHr,2):"—"}</td><td><span class="pill ${PILL[r.flag||"na"]}">${FLAG[r.flag||"na"]}</span></td><td>${esc(i.operator||"")}</td><td>${esc(i.site||"")}</td><td>${esc(i.location||"")}</td><td>${esc(i.remarks||"")}</td><td class="muted">${esc(i.encodedBy||nameOf(i.by))}</td><td style="white-space:nowrap">${editBtns("issuances",i)}${delBtns("issuances",i.id)}</td></tr>`+histRow("issuances",i)}).join("")
   }</tbody><tfoot><tr><td colspan="7">${list.length} entr${list.length===1?"y":"ies"}</td><td class="n">${fmt(tl,2)}</td><td></td><td class="n">${peso(sumCost(list))}</td><td colspan="13"></td></tr></tfoot>`
   :`<tbody><tr><td class="empty"><b>No entries for this filter</b>Saved consumption entries appear here with their L/km and L/hr.</td></tr></tbody>`;
   const rl=filteredReceipts();
@@ -1413,8 +1454,9 @@ function logRows(){
     .sort((a,b)=>sortKey(a.i).localeCompare(sortKey(b.i)));
 }
 function logTotals(rows){
-  let L=0,km=0,kmL=0,hrs=0,hrL=0;
-  rows.forEach(x=>{const l=num(x.i.liters);L+=l;if(x.r.km&&!x.r.kmFlag){km+=x.r.km;kmL+=l}if(x.r.hrs&&!x.r.hrFlag){hrs+=x.r.hrs;hrL+=l}});
+  let L=0;const a={km:0,kmL:0,hrs:0,hrL:0},seen=new Set();
+  rows.forEach(x=>{L+=num(x.i.liters);addRun(seen,x,x.r.km&&!x.r.kmFlag?x.r.km:0,x.r.hrs&&!x.r.hrFlag?x.r.hrs:0,a)});
+  const {km,kmL,hrs,hrL}=a;
   return{cost:rows.reduce((a,x)=>a+costOf(x.i).amount,0),n:rows.length,L,km,hrs,lkm:km?kmL/km:null,lhr:hrs?hrL/hrs:null,over:rows.filter(x=>x.status==="bad").length,flag:rows.filter(x=>x.status==="flag").length};
 }
 const GROUPS={site:x=>x.i.site||"(no site)",plant:x=>x.i.plant?x.i.plant+" · "+plantName(x.i.plant):"(no plant)",unit:x=>codeOf(x.u,x.i.unitCode),date:x=>x.i.date,operator:x=>x.i.operator||"(no driver)"};
@@ -1430,7 +1472,7 @@ function renderLogReport(){
   const head=`<thead><tr><th>Date</th><th>Time</th><th>Plant</th><th>Plate no.</th><th>Vehicle / equipment</th><th>Business unit / site</th><th>Project location</th><th>Issuance #</th><th class="n">Liters</th><th class="n">₱ / L</th><th class="n">Cost</th><th class="n">Odo prev</th><th class="n">Odo present</th><th class="n">Hr prev</th><th class="n">Hr present</th><th class="n">Km</th><th class="n">Hrs</th><th class="n">L/km</th><th class="n">L/hr</th><th>Remarks odo</th><th>Remarks hr</th><th>Driver / operator</th></tr></thead>`;
   const v=(x,d,fl)=>has(x)?esc(fmt(x,d))+(fl?" ⚠":""):"";
   const pill=s=>s==="na"?"":`<span class="pill ${PILL[s]}">${FLAG[s].toUpperCase()}</span>`;
-  const line=x=>{const i=x.i,r=x.r;return `<tr><td class="code">${esc(i.date)}</td><td class="code">${esc(i.time||"")}</td><td><span class="chip">${esc(i.plant||"—")}</span></td><td class="code">${esc(x.u?x.u.plate||"—":i.unitCode||"")}</td><td>${esc(i.equipment||(x.u?x.u.name:""))}</td><td>${esc(i.site||"")}</td><td>${esc(i.location||"")}</td><td class="code">${esc(i.slipNo||"")}</td><td class="n">${fmt(i.liters,2)}</td><td class="n">${costOf(i).perL?fmt(costOf(i).perL,2):"—"}</td><td class="n">${peso(costOf(i).amount)}</td><td class="n">${v(i.odoOpen,0,i.odoOpenFlag)}</td><td class="n">${v(i.odoClose,0,i.odoCloseFlag)}</td><td class="n">${v(i.hrOpen,1,i.hrOpenFlag)}</td><td class="n">${v(i.hrClose,1,i.hrCloseFlag)}</td><td class="n">${r.km?fmt(r.km,1):""}</td><td class="n">${r.hrs?fmt(r.hrs,1):""}</td><td class="n">${r.rKm!=null?fmt(r.rKm,3):""}</td><td class="n">${r.rHr!=null?fmt(r.rHr,2):""}</td><td>${pill(x.sKm)}</td><td>${pill(x.sHr)}</td><td>${esc(i.operator||"")}</td></tr>`};
+  const line=x=>{const i=x.i,r=x.r;return `<tr><td class="code">${esc(i.date)}</td><td class="code">${esc(i.time||"")}</td><td><span class="chip">${esc(i.plant||"—")}</span></td><td class="code">${esc(x.u?x.u.plate||"—":i.unitCode||"")}</td><td>${esc(i.equipment||(x.u?x.u.name:""))}</td><td>${esc(i.site||"")}</td><td>${esc(i.location||"")}</td><td class="code">${esc(i.slipNo||"")}</td><td class="n">${fmt(i.liters,2)}</td><td class="n">${costOf(i).perL?fmt(costOf(i).perL,2):"—"}</td><td class="n">${peso(costOf(i).amount)}</td><td class="n">${v(i.odoOpen,0,i.odoOpenFlag)}</td><td class="n">${v(i.odoClose,0,i.odoCloseFlag)}</td><td class="n">${v(i.hrOpen,1,i.hrOpenFlag)}</td><td class="n">${v(i.hrClose,1,i.hrCloseFlag)}</td><td class="n">${r.km?fmt(r.km*runShare(x),1):""}</td><td class="n">${r.hrs?fmt(r.hrs*runShare(x),1):""}</td><td class="n">${r.rKm!=null?fmt(r.rKm,3):""}</td><td class="n">${r.rHr!=null?fmt(r.rHr,2):""}</td><td>${pill(x.sKm)}</td><td>${pill(x.sHr)}</td><td>${esc(i.operator||"")}</td></tr>`};
   const sub=(label,R)=>{const t=logTotals(R);return `<tr class="grp-t"><td colspan="8">${esc(label)} · ${t.n} entr${t.n===1?"y":"ies"}</td><td class="n">${fmt(t.L,2)}</td><td></td><td class="n">${peso(t.cost)}</td><td colspan="4"></td><td class="n">${fmt(t.km,1)}</td><td class="n">${fmt(t.hrs,1)}</td><td class="n">${t.lkm!=null?fmt(t.lkm,3):"—"}</td><td class="n">${t.lhr!=null?fmt(t.lhr,2):"—"}</td><td colspan="3">${t.over?t.over+" over":""}${t.over&&t.flag?" · ":""}${t.flag?t.flag+" flagged":""}</td></tr>`};
   let body="";
   if(g){const map=new Map();rows.forEach(x=>{const k=GROUPS[g](x);if(!map.has(k))map.set(k,[]);map.get(k).push(x)});
@@ -1792,8 +1834,8 @@ function durData(p,D){
       return{slip:m?m[2]:"",qty:num(e.r.liters),cost:num(e.r.price),supplier:m?m[1]:sup,bal}}
     if(e.a){bal+=e.a.adjLiters;const q=e.req||{};return{slip:q.refNo||"ADJ",qty:e.a.adjLiters>0?e.a.adjLiters:null,driver:"Approved stock adjustment",equip:q.reason||"",loc:"",ltrs:e.a.adjLiters<0?-e.a.adjLiters:null,bal}}
     const i=e.i,u=unitById(i.unitId);bal-=num(i.liters);disp+=num(i.liters);
-    const equip=[u&&u.plate?u.plate.replace(/\s+/g,""):"",i.equipment||(u?u.name:"")].filter(Boolean).join("/");
-    return{slip:i.slipNo||"",driver:i.operator||"",equip,loc:[i.site,i.location].filter(Boolean).join(" / "),ltrs:num(i.liters),bal};
+    const equip=[i.equipment||(u?u.name:""),u&&u.plate?u.plate:""].filter(Boolean).join(" ");
+    return{code:u?u.code:(i.unitCode||""),slip:i.slipNo||"",driver:i.operator||"",equip,loc:[i.site,i.location].filter(Boolean).join(" / "),ltrs:num(i.liters),bal};
   });
   const dip=allDip().find(d=>d.plant===p&&d.date===D)||null;
   const people=[...new Set(ev.map(e=>(e.i||e.r||{}).encodedBy).filter(Boolean))];
@@ -1801,32 +1843,35 @@ function durData(p,D){
   const head=Object.values(S.users).find(u=>u.role==="head"&&u.active!==false&&!u.replacedBy);
   return{p,D,begin,end:bal,rows,disp,dlv,dip,people,ctl,head};
 }
+// Printed exactly like the paper form F-IM-2.7: no extra labels or totals beyond what the form has.
+const longDate=D=>{if(!D)return"";const t=new Date(D+"T00:00:00");return["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][t.getDay()]+", "+t.getDate()+" "+["January","February","March","April","May","June","July","August","September","October","November","December"][t.getMonth()]+" "+t.getFullYear()};
 function durHtml(x){
-  const f2=v=>v==null||v===""?"":fmt(v,2),f0=v=>v==null||v===""?"":fmt(v,0);
+  const r2=v=>Math.round(num(v)*100)/100;
+  const nf=v=>v==null||v===""?"":fmt(v,Number.isInteger(r2(v))?0:2);          // 234 · 42.88 · 1,332.93
+  const f2=v=>v==null||v===""?"":fmt(v,2);                                     // balances: 15,179.79
+  const raw=v=>v==null||v===""||!has(v)?"":String(r2(v));                      // readings: 18576 · 978740 · 166
   const logo=($(".side-logo img")||{}).src||"";
   const d=x.dip,diffO=d&&has(d.openDip)?num(d.openDip)-x.begin:null,diffC=d&&has(d.closeDip)?num(d.closeDip)-x.end:null;
-  const dipCells=(conv,cm,diff,shade)=>shade?'<td class="gr"></td><td class="gr"></td><td class="gr"></td>':`<td class="n">${conv==null?"":f2(conv)}</td><td class="n">${cm==null||cm===""?"":fmt(cm,1)}</td><td class="n${diff<0?" neg":""}">${diff==null?"":f2(diff)}</td>`;
-  const body=[`<tr><td colspan="7"><b>Beginning balance</b> <span style="font-size:9px">(${esc(dayWindowText(x.p,x.D))})</span></td><td></td><td class="n"><b>${f2(x.begin)}</b></td>${dipCells(d?num(d.openDip):null,d?d.openCm:null,diffO,!d)}</tr>`]
-    .concat(x.rows.map(r=>`<tr><td class="c">${esc(r.slip)}</td><td class="n">${r.qty?f2(r.qty):""}</td><td class="n">${r.cost?f2(r.cost):""}</td><td>${esc(r.supplier||"")}</td><td>${esc(r.driver||"")}</td><td>${esc(r.equip||"")}</td><td>${esc(r.loc||"")}</td><td class="n">${r.ltrs!=null?f2(r.ltrs):""}</td><td class="n">${f2(r.bal)}</td><td class="gr"></td><td class="gr"></td><td class="gr"></td></tr>`))
-    .concat([`<tr><td colspan="7"><b>Ending balance</b></td><td></td><td class="n"><b>${f2(x.end)}</b></td>${dipCells(d?num(d.closeDip):null,d?d.closeCm:null,diffC,!d)}</tr>`,
-      `<tr><td colspan="7" style="text-align:right;border-left:0;border-bottom:0"><b>Total Dispensed Diesel:</b></td><td class="n yl">${f2(x.disp)}</td><td class="n" colspan="4" style="text-align:left">${x.dlv?"Total delivered: "+f2(x.dlv)+" L":""}</td></tr>`]).join("");
+  const dk='<td class="dk"></td>',blank3='<td></td><td></td><td></td>';
+  const dipCells=(conv,cm,diff)=>`<td class="n">${raw(conv)}</td><td class="n">${raw(cm)}</td><td class="n${diff<0?" neg":""}">${diff==null?"":f2(diff)}</td>`;
+  const body=[`<tr><td></td><td></td><td></td><td></td><td></td><td></td><td class="tl"></td><td class="tl"></td><td></td><td class="n">${f2(x.begin)}</td>${dk}${d?dipCells(d.openDip,d.openCm,diffO):blank3}</tr>`]
+    .concat(x.rows.map(r=>`<tr><td>${esc(r.code||"")}</td><td class="c">${esc(r.slip)}</td><td class="n">${r.qty?nf(r.qty):""}</td><td class="n">${r.cost?f2(r.cost):""}</td><td>${esc(r.supplier||"")}</td><td>${esc(r.driver||"")}</td><td class="tl">${esc(r.equip||"")}</td><td class="tl">${esc(r.loc||"")}</td><td class="n">${r.ltrs!=null?nf(r.ltrs):""}</td><td class="n">${f2(r.bal)}</td>${dk}${blank3}</tr>`))
+    .concat([`<tr class="tot"><td colspan="8" class="nb"></td><td class="n yl">${f2(x.disp)}</td><td class="n">${f2(x.end)}</td>${dk}${d?dipCells(d.closeDip,d.closeCm,diffC):blank3}</tr>`]).join("");
   const pump=(o,c,cal)=>has(o)&&has(c)?num(c)-num(o)-num(cal):null,p1=d?pump(d.om1,d.cm1,d.cal1):null,p2=d?pump(d.om2,d.cm2,d.cal2):null;
   const tot=p1==null&&p2==null?null:(p1||0)+(p2||0),mdiff=tot==null?null:tot-x.disp;
-  const mv=k=>d&&has(d[k])?f0(d[k]):"";
-  const meter=`<table class="mr"><thead><tr><th colspan="3">METER READING</th></tr><tr><th></th><th>Pump 1</th><th>Pump 2</th></tr></thead><tbody>
-    <tr><td class="n"><i>Ending</i></td><td class="n yl">${mv("cm1")}</td><td class="n yl">${mv("cm2")}</td></tr>
-    <tr><td class="n"><i>Beginning</i></td><td class="n yl">${mv("om1")}</td><td class="n yl">${mv("om2")}</td></tr>
-    <tr><td class="n"><i>Calibration</i></td><td class="n">${d&&num(d.cal1)?f2(d.cal1):""}</td><td class="n">${d&&num(d.cal2)?f2(d.cal2):""}</td></tr>
-    <tr><td class="n"><b><i>Total Liters:</i></b></td><td class="n yl">${p1==null?"":f2(p1)}</td><td class="n yl">${p2==null?"":f2(p2)}</td></tr>
-    <tr><td class="n"><b>Total pumps / difference</b></td><td class="n">${tot==null?"":f2(tot)}</td><td class="n${mdiff<0?" neg":""}">${mdiff==null?"":f2(mdiff)}</td></tr></tbody></table>`;
+  const mv=k=>d?raw(d[k]):"";
+  const meter=`<table class="mr"><thead><tr><th colspan="3" class="l">METER READING</th><th class="nb"></th></tr><tr><th></th><th>Pump 1</th><th>Pump 2</th><th class="nb"></th></tr></thead><tbody>
+    <tr><td class="n"><i>Ending</i></td><td class="n yl">${mv("cm1")}</td><td class="n yl">${mv("cm2")}</td><td class="nb"></td></tr>
+    <tr><td class="n"><i>Beginning</i></td><td class="n yl">${mv("om1")}</td><td class="n yl">${mv("om2")}</td><td class="nb"></td></tr>
+    <tr><td class="n"><i>Callibration</i></td><td class="n">${d&&num(d.cal1)?nf(d.cal1):""}</td><td class="n">${d&&num(d.cal2)?nf(d.cal2):""}</td><td class="nb"></td></tr>
+    <tr><td class="n"><b><i>Total Liters:</i></b></td><td class="n yl">${p1==null?"":nf(p1)}</td><td class="n yl">${p2==null?"":nf(p2)}</td><td class="n md${mdiff<0?" neg":""}">${mdiff==null?"":f2(mdiff)}</td></tr></tbody></table>`;
   // The form header sits in the table's <thead>, so the browser repeats it at the top of every printed page.
   return `<div class="dur">
-    <table><thead><tr class="formhd"><th colspan="12"><div class="dh"><img src="${esc(logo)}" alt="Big Ben"><div class="dt"><b>DIESEL UTILIZATION REPORT</b><span>F-IM-3.3</span><span>Rev.0 11/11/2024</span></div><div></div></div>
-    <div class="loc"><span>LOCATION :</span><span><b>${esc(x.p)}</b></span><span>DATE :</span><span><b>${esc(dmy(x.D))}</b></span></div></th></tr><tr><th rowspan="2">Invoice# /DR# Charge Slip#</th><th rowspan="2">Qty. Delivered</th><th rowspan="2">Unit Cost</th><th rowspan="2">Supplier</th><th rowspan="2">Driver/Operator</th><th rowspan="2">Equipment/Service with Plate No.</th><th rowspan="2">Project Location</th><th rowspan="2">Ltrs</th><th rowspan="2">Balance</th><th colspan="3">DIPSTICK</th></tr><tr><th>Conversion</th><th>Actual</th><th>Difference</th></tr></thead><tbody>${body}</tbody></table>
+    <table><thead><tr class="formhd"><th colspan="14"><div class="dh"><img src="${esc(logo)}" alt="Big Ben"><div class="dt"><b>DIESEL UTILIZATION REPORT</b><span>F-IM-2.7</span><span>Rev. 0 01/29/2024</span></div><div></div></div>
+    <div class="loc"><span>LOCATION :</span><span><b>${esc(plantName(x.p))}</b></span><span>DATE :</span><span><b>${esc(longDate(x.D))}</b></span></div></th></tr><tr><th rowspan="2">Vehicle Code</th><th rowspan="2">Invoice# /DR# Charge Slip#</th><th rowspan="2">Qty. Delivered</th><th rowspan="2">Unit Cost</th><th rowspan="2">Supplier</th><th rowspan="2">Driver/Operator</th><th rowspan="2">Equipment/Service with Plate No.</th><th rowspan="2">Project Location</th><th rowspan="2">Ltrs</th><th rowspan="2">Balance</th><th rowspan="2" class="dkh"></th><th colspan="3">DEEPSTICK</th></tr><tr><th>Conversion</th><th>Actual</th><th>Difference</th></tr></thead><tbody>${body}</tbody></table>
     <div class="foot"><div class="sig">
-      <div><div class="line">${esc(x.people.join(" / ")||" ")}</div>Prepared by</div>
-      <div><div class="line">${esc(x.ctl?x.ctl.name:" ")}</div>Checked by${x.ctl?" · "+esc(x.ctl.title||"Inventory Controller"):""}</div>
-      <div><div class="line">${esc(x.head?x.head.name:" ")}</div>Noted by${x.head?" · "+esc(x.head.title||"Inventory Management Head"):""}</div>
+      <div class="sg"><span>Prepared By:</span><div class="line">${esc(x.people.join(" / ")||" ")}</div></div>
+      <div class="sg"><span>Checked By:</span><div class="line">${esc(x.head?x.head.name:" ")}</div></div>
     </div>${meter}</div></div>`;
 }
 /* ---------- generating report: consumption per business unit, grouped by use ---------- */
@@ -1863,8 +1908,9 @@ function grRows(){
 }
 // Km and hrs that count: good readings on the unit's own meter (same rule as the Monthly utilization report).
 const grKm=x=>kindOf(x.u)!=="hr"&&x.r.km&&!x.r.kmFlag?x.r.km:0,grHrs=x=>kindOf(x.u)==="hr"&&x.r.hrs&&!x.r.hrFlag?x.r.hrs:0;
-function grTot(rows){let L=0,km=0,kmL=0,hrs=0,hrL=0,cost=0;
-  rows.forEach(x=>{const l=num(x.i.liters);L+=l;cost+=costOf(x.i).amount;const k=grKm(x),h=grHrs(x);if(k){km+=k;kmL+=l}if(h){hrs+=h;hrL+=l}});
+function grTot(rows){let L=0,cost=0;const a={km:0,kmL:0,hrs:0,hrL:0},seen=new Set();
+  rows.forEach(x=>{L+=num(x.i.liters);cost+=costOf(x.i).amount;addRun(seen,x,grKm(x),grHrs(x),a)});
+  const {km,kmL,hrs,hrL}=a;
   return{n:rows.length,L,cost,km,hrs,lkm:km?kmL/km:null,lhr:hrs?hrL/hrs:null}}
 function grUnits(rows){const m=new Map();
   rows.forEach(x=>{const k=x.i.unitId||x.name;let g=m.get(k);if(!g)m.set(k,g={plate:x.plate,name:x.name,drivers:new Set(),sites:new Set(),rows:[]});
@@ -1888,16 +1934,18 @@ function grTable(D,view,forPrint){
   const unitHead=`<th>Date</th><th>Time</th><th>Issuance #</th><th>Driver / operator</th><th>Business unit / site</th><th class="n">Liters loaded</th><th class="n">Cost (FIFO)</th><th class="n">Opening</th><th class="n">Closing</th><th class="n">Km</th><th class="n">Hrs</th><th class="n">L/km</th><th class="n">L/hr</th><th>Remarks odometer</th><th>Remarks hour meter</th>`;
   const slipHead=`<th>Date</th><th>Time</th><th>Issuance #</th><th>Plate no.</th><th>Vehicle / equipment</th><th>Driver / operator</th><th>Business unit / site</th><th>Project location</th><th class="n">Liters</th><th class="n">Cost (FIFO)</th><th class="n">Km</th><th class="n">Hrs</th><th class="n">L/km</th><th class="n">L/hr</th><th>Remarks odometer</th><th>Remarks hour meter</th>`;
   const loads=n=>n+" load"+(n===1?"":"s");
+  // Issuance # with its split requisition slip: "RS-0042 split: RMC #33728 30.00 L + RMP #5001 20.00 L = 50.00 L".
+  const slipCell=x=>esc(x.i.slipNo||"")+(x.r.split?`<div class="rs-split">RS ${esc(x.i.reqNo)} split: ${esc(splitNote(x.r))}</div>`:"");
   const C=view==="slip"?16:15,lead=view==="slip"?8:5,mid=view==="slip"?"":"<td></td><td></td>";
   const totRow=(cls,label,T,rk)=>`<tr class="${cls}"><td colspan="${lead}">${esc(label)}</td><td class="n">${fmt(T.L,2)}</td><td class="n">${peso(T.cost)}</td>${mid}<td class="n">${d1(T.km)}</td><td class="n">${d1(T.hrs)}</td><td class="n">${r2(T.lkm)}</td><td class="n">${h2(T.lhr)}</td>${rk||"<td></td><td></td>"}</tr>`;
   // The unit's own meter: opening and closing reading of a load (⚠ when ticked as a doubtful reading).
   const own=x=>{const hr=kindOf(x.u)==="hr",o=hr?x.i.hrOpen:x.i.odoOpen,c=hr?x.i.hrClose:x.i.odoClose,fo=hr?x.i.hrOpenFlag:x.i.odoOpenFlag,fc=hr?x.i.hrCloseFlag:x.i.odoCloseFlag;
     const v=(n,f)=>has(n)?fmt(num(n),1)+(f?" ⚠":""):"";return`<td class="n">${v(o,fo)}</td><td class="n">${v(c,fc)}</td>`};
-  const meters=x=>`<td class="n">${grKm(x)?d1(x.r.km):x.r.kmFlag&&x.r.km?"⚠":""}</td><td class="n">${grHrs(x)?d1(x.r.hrs):x.r.hrFlag&&x.r.hrs?"⚠":""}</td><td class="n">${grKm(x)?r2(x.r.rKm):""}</td><td class="n">${grHrs(x)?h2(x.r.rHr):""}</td>${grRk(grRemark(x,"km"))}${grRk(grRemark(x,"hr"))}`;
+  const meters=x=>`<td class="n">${grKm(x)?d1(grKm(x)*runShare(x)):x.r.kmFlag&&x.r.km?"⚠":""}</td><td class="n">${grHrs(x)?d1(grHrs(x)*runShare(x)):x.r.hrFlag&&x.r.hrs?"⚠":""}</td><td class="n">${grKm(x)?r2(x.r.rKm):""}</td><td class="n">${grHrs(x)?h2(x.r.rHr):""}</td>${grRk(grRemark(x,"km"))}${grRk(grRemark(x,"hr"))}`;
   const body=D.cats.map(c=>{
-    const lines=view==="slip"?c.rows.map(x=>`<tr><td>${esc(dmy(x.i.date))}</td><td>${esc(x.i.time||"")}</td><td>${esc(x.i.slipNo||"")}</td><td>${esc(x.plate||"—")}</td><td>${esc(x.name)}</td><td>${esc(x.i.operator||"")}</td><td>${esc(x.site)}</td><td>${esc(x.i.location||"")}</td><td class="n">${fmt(x.i.liters,2)}</td><td class="n">${peso(costOf(x.i).amount)}</td>${meters(x)}</tr>`)
+    const lines=view==="slip"?c.rows.map(x=>`<tr><td>${esc(dmy(x.i.date))}</td><td>${esc(x.i.time||"")}</td><td>${slipCell(x)}</td><td>${esc(x.plate||"—")}</td><td>${esc(x.name)}</td><td>${esc(x.i.operator||"")}</td><td>${esc(x.site)}</td><td>${esc(x.i.location||"")}</td><td class="n">${fmt(x.i.liters,2)}</td><td class="n">${peso(costOf(x.i).amount)}</td>${meters(x)}</tr>`)
       :c.units.map(g=>`<tr class="unit"><td colspan="${C}">${esc(g.plate||"—")} · ${esc(g.name)} · ${g.T.n} load${g.T.n===1?"":"s"}</td></tr>`
-        +g.rows.map(x=>`<tr><td>${esc(dmy(x.i.date))}</td><td>${esc(x.i.time||"")}</td><td>${esc(x.i.slipNo||"")}</td><td>${esc(x.i.operator||"")}</td><td>${esc(x.site)}</td><td class="n">${fmt(x.i.liters,2)}</td><td class="n">${peso(costOf(x.i).amount)}</td>${own(x)}${meters(x)}</tr>`).join("")
+        +g.rows.map(x=>`<tr><td>${esc(dmy(x.i.date))}</td><td>${esc(x.i.time||"")}</td><td>${slipCell(x)}</td><td>${esc(x.i.operator||"")}</td><td>${esc(x.site)}</td><td class="n">${fmt(x.i.liters,2)}</td><td class="n">${peso(costOf(x.i).amount)}</td>${own(x)}${meters(x)}</tr>`).join("")
         +(g.rows.length>1?totRow("vtot","Total "+(g.plate||g.name)+" · "+loads(g.T.n),g.T,grRk(grRemarks(g.rows,"km"))+grRk(grRemarks(g.rows,"hr"))):""));
     const unitsN=c.units.length;
     return `<tr class="cat"><td colspan="${C}">${esc(c.c.toUpperCase())} · ${unitsN} unit${unitsN===1?"":"s"} · ${c.T.n} load${c.T.n===1?"":"s"}</td></tr>${lines.join("")}${totRow("sub","Subtotal "+c.c+" · "+loads(c.T.n),c.T)}`}).join("");
@@ -2061,7 +2109,7 @@ async function saveCsv(name,rows){
   const url=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));
   const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
-$("#il-csv").addEventListener("click",()=>{const rates=computeRates();saveCsv("diesel-issuances-"+(S.plant||"all")+"-"+($("#il-month").value||"all")+".csv",[["Date","Time","Plant","Issuance #","Requisition slip #","Plate no.","Vehicle / equipment","Business unit / site","Project location","Liters","Odo opening","Odo closing","Km run","Hr opening","Hr closing","Hours run","L/km","L/hr","Status","FIFO price per L","FIFO cost","Driver / operator","Notes","Encoded by"],...filteredIssuances().slice().reverse().map(i=>{const u=unitById(i.unitId),r=rates[i.id]||{};return[i.date,i.time,i.plant,i.slipNo,i.reqNo,u?u.plate:"",i.equipment,i.site,i.location,i.liters,i.odoOpen,i.odoClose,r.km!=null?r.km.toFixed(1):"",i.hrOpen,i.hrClose,r.hrs!=null?r.hrs.toFixed(1):"",r.rKm!=null?r.rKm.toFixed(4):"",r.rHr!=null?r.rHr.toFixed(4):"",(r.flag&&r.flag!=="na"?FLAG[r.flag]:""),costOf(i).perL.toFixed(4),costOf(i).amount.toFixed(2),i.operator,i.remarks,i.encodedBy||nameOf(i.by)]})])});
+$("#il-csv").addEventListener("click",()=>{const rates=computeRates();saveCsv("diesel-issuances-"+(S.plant||"all")+"-"+($("#il-month").value||"all")+".csv",[["Date","Time","Plant","Issuance #","Requisition slip #","Plate no.","Vehicle / equipment","Business unit / site","Project location","Liters","Odo opening","Odo closing","Km run","Hr opening","Hr closing","Hours run","L/km","L/hr","Status","FIFO price per L","FIFO cost","Driver / operator","Notes","Encoded by"],...filteredIssuances().slice().reverse().map(i=>{const u=unitById(i.unitId),r=rates[i.id]||{};return[i.date,i.time,i.plant,i.slipNo,i.reqNo,u?u.plate:"",i.equipment,i.site,i.location,i.liters,i.odoOpen,i.odoClose,r.km!=null?(r.km*runShare({i,r})).toFixed(1):"",i.hrOpen,i.hrClose,r.hrs!=null?(r.hrs*runShare({i,r})).toFixed(1):"",r.rKm!=null?r.rKm.toFixed(4):"",r.rHr!=null?r.rHr.toFixed(4):"",(r.flag&&r.flag!=="na"?FLAG[r.flag]:""),costOf(i).perL.toFixed(4),costOf(i).amount.toFixed(2),i.operator,i.remarks,i.encodedBy||nameOf(i.by)]})])});
 $("#rl-csv").addEventListener("click",()=>saveCsv("diesel-deliveries-"+($("#rl-month").value||"all")+".csv",[["Date","Time","Plant","Supplier / DR No","Liters delivered","Price per L","Amount","Encoded by"],...filteredReceipts().slice().reverse().map(r=>[r.date,r.time,r.plant,[r.supplier,r.drNo].filter(Boolean).join(" "),r.liters,r.price,(num(r.liters)*num(r.price)).toFixed(2),r.encodedBy||nameOf(r.by)])]));
 $("#rp-csv").addEventListener("click",()=>{const m=$("#rp-month").value||thisMonth();saveCsv("diesel-utilization-"+(S.plant||"all")+"-"+m+".csv",[["Plate / vehicle","Type","Site","Fills","Liters","Run","Run unit","Actual rate","Limit","Rate unit","Variance %","Status","FIFO cost (PHP)"],...monthSummary(m).map(r=>{const l=limitFor(r.u);return[codeOf(r.u,r.code),r.u?r.u.type:"",r.u?r.u.site:"",r.fills,r.liters.toFixed(2),r.delta?r.delta.toFixed(1):"",meterUnit(r.u),r.rate!=null?r.rate.toFixed(4):"",l?l.v:"",rateUnit(r.u),r.var!=null?Math.round(r.var*100):"",FLAG[r.flag],(r.cost||0).toFixed(2)]})])});
 $("#ut-csv").addEventListener("click",()=>saveCsv("vehicle-list.csv",[["Plate no.","Vehicle / equipment","Driver / operator","Other drivers","Type","Usual site","Tank capacity","Meter","Standard rate","Status"],...filteredUnits().map(u=>[u.plate,u.name,u.operator,(u.drivers||[]).filter(d=>driverKey(d)!==driverKey(u.operator)).join(", "),u.type,u.site,u.tankCap||"",u.meter==="hr"?"Hour meter":"Odometer",u.stdRate||"",u.status||"Active"])]));
@@ -2108,7 +2156,7 @@ let lastUnitId=null;
 }));
 $("#is-site").addEventListener("input",()=>delete $("#is-site").dataset.auto);
 $("#is-plate").addEventListener("change",()=>{const e=$("#is-plate"),v=e.value.trim(),u=v?S.plateMap[plateKey(v)]:null;if(u&&v!==u.plate)e.value=u.plate});
-["#is-plant","#is-liters","#is-odo-o","#is-odo-c","#is-hr-o","#is-hr-c","#is-odo-of","#is-odo-cf","#is-hr-of","#is-hr-cf"].forEach(id=>$(id).addEventListener("input",updatePreview));
+["#is-plant","#is-date","#is-req","#is-liters","#is-odo-o","#is-odo-c","#is-hr-o","#is-hr-c","#is-odo-of","#is-odo-cf","#is-hr-of","#is-hr-cf"].forEach(id=>$(id).addEventListener("input",updatePreview));
 function clearIssue(keepMsg){
   ["#is-plate","#is-unit","#is-operator","#is-site"].forEach(id=>delete $(id).dataset.auto);
   ["#is-plate","#is-unit","#is-slip","#is-req","#is-site","#is-liters","#is-operator","#is-loc","#is-remarks","#is-odo-o","#is-odo-c","#is-hr-o","#is-hr-c"].forEach(id=>$(id).value="");
@@ -2467,7 +2515,7 @@ let lgT;["#lg-site","#lg-unit","#lg-q"].forEach(id=>$(id).addEventListener("inpu
 $("#lg-reset").addEventListener("click",()=>{logDefaults();renderLogReport()});
 $("#lg-csv").addEventListener("click",()=>{const rows=logRows();const lab=s=>s==="na"?"":FLAG[s].toUpperCase();
   saveCsv("consumption-log-"+(S.plant||"all")+"-"+($("#lg-from").value||"start")+"-to-"+($("#lg-to").value||"today")+".csv",[["DATE","TIME","PLANT","PLATE NO.","VEHICLE / EQUIPMENT","BUSINESS UNIT / SITE","PROJECT LOCATION","ISSUANCE SLIP","REQUISITION SLIP","Refilled Qty","FIFO Price per L","FIFO Cost","Odometer Previous","Odometer Present","Hourmeter Previous","Hourmeter Present","Consumed Kilometer","Consumed Hourmeter","Fuel Rate Kilometer","Fuel Rate Hourmeter","Remarks/ Odometer","Remarks/ Hourmeter","DRIVER/OPERATOR","NOTES","ENCODED BY"],
-  ...rows.map(x=>{const i=x.i,r=x.r;return[i.date,i.time,i.plant,x.u?x.u.plate:"",i.equipment,i.site,i.location,i.slipNo,i.reqNo,i.liters,costOf(i).perL.toFixed(4),costOf(i).amount.toFixed(2),i.odoOpen,i.odoClose,i.hrOpen,i.hrClose,r.km!=null?r.km.toFixed(1):"",r.hrs!=null?r.hrs.toFixed(1):"",r.rKm!=null?r.rKm.toFixed(4):"",r.rHr!=null?r.rHr.toFixed(4):"",lab(x.sKm),lab(x.sHr),i.operator,i.remarks,i.encodedBy||nameOf(i.by)]})])});
+  ...rows.map(x=>{const i=x.i,r=x.r;return[i.date,i.time,i.plant,x.u?x.u.plate:"",i.equipment,i.site,i.location,i.slipNo,i.reqNo,i.liters,costOf(i).perL.toFixed(4),costOf(i).amount.toFixed(2),i.odoOpen,i.odoClose,i.hrOpen,i.hrClose,r.km!=null?(r.km*runShare({i,r})).toFixed(1):"",r.hrs!=null?(r.hrs*runShare({i,r})).toFixed(1):"",r.rKm!=null?r.rKm.toFixed(4):"",r.rHr!=null?r.rHr.toFixed(4):"",lab(x.sKm),lab(x.sHr),i.operator,i.remarks,i.encodedBy||nameOf(i.by)]})])});
 $("#gr-tabs").addEventListener("click",e=>{const b=e.target.closest("[data-gr]");if(!b)return;grTab=b.dataset.gr;renderGenRep()});
 ["#gr-from","#gr-to","#gr-view"].forEach(id=>$(id).addEventListener("change",renderGenRep));
 let grQT;$("#gr-q").addEventListener("input",()=>{clearTimeout(grQT);grQT=setTimeout(renderGenRep,150)});
@@ -2475,7 +2523,7 @@ $("#gr-print").addEventListener("click",async()=>{const h=grPrintHtml();if(!h)re
   const imgs=[...$("#print-area").querySelectorAll("img")];await Promise.all(imgs.map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));window.print()});
 $("#gr-csv").addEventListener("click",()=>{const D=grData(),lab=s=>s==="na"||!s?"":FLAG[s].toUpperCase();
   saveCsv("generating-report-"+grTab+"-"+(S.plant||"all")+"-"+($("#gr-from").value||"start")+"-to-"+($("#gr-to").value||"today")+".csv",[["REPORT","GROUP","DATE","TIME","TANK","ISSUANCE SLIP","REQUISITION SLIP","PLATE NO.","VEHICLE / EQUIPMENT","TYPE","DRIVER/OPERATOR","BUSINESS UNIT / SITE","PROJECT LOCATION","Refilled Qty","FIFO Price per L","FIFO Cost","Odometer Previous","Odometer Present","Hourmeter Previous","Hourmeter Present","Consumed Kilometer","Consumed Hourmeter","Fuel Rate Kilometer","Fuel Rate Hourmeter","Remarks/ Odometer","Remarks/ Hourmeter","NOTES","ENCODED BY"],
-  ...D.cats.flatMap(c=>c.rows.map(x=>{const i=x.i,r=x.r;return[GR_TABS[grTab],c.c,i.date,i.time,i.plant,i.slipNo,i.reqNo,x.plate,x.name,x.u?x.u.type:"",i.operator,x.site,i.location,i.liters,costOf(i).perL.toFixed(4),costOf(i).amount.toFixed(2),i.odoOpen,i.odoClose,i.hrOpen,i.hrClose,r.km!=null?r.km.toFixed(1):"",r.hrs!=null?r.hrs.toFixed(1):"",r.rKm!=null?r.rKm.toFixed(4):"",r.rHr!=null?r.rHr.toFixed(4):"",grRemark(x,"km"),grRemark(x,"hr"),i.remarks,i.encodedBy||nameOf(i.by)]}))])});
+  ...D.cats.flatMap(c=>c.rows.map(x=>{const i=x.i,r=x.r;return[GR_TABS[grTab],c.c,i.date,i.time,i.plant,i.slipNo,i.reqNo,x.plate,x.name,x.u?x.u.type:"",i.operator,x.site,i.location,i.liters,costOf(i).perL.toFixed(4),costOf(i).amount.toFixed(2),i.odoOpen,i.odoClose,i.hrOpen,i.hrClose,r.km!=null?(r.km*runShare({i,r})).toFixed(1):"",r.hrs!=null?(r.hrs*runShare({i,r})).toFixed(1):"",r.rKm!=null?r.rKm.toFixed(4):"",r.rHr!=null?r.rHr.toFixed(4):"",grRemark(x,"km"),grRemark(x,"hr"),i.remarks,i.encodedBy||nameOf(i.by)]}))])});
 $("#cf-plant").addEventListener("change",()=>{msg("#cf-msg","");renderCfgForm()});
 function applyPlant(){$("#plant-sel").value=S.plant;$("#plant-sel-m").value=S.plant;["#is-plant","#rc-plant","#dp-plant","#aj-plant"].forEach(s=>{$(s).value=S.plant});if(S.plant)$("#cf-plant").value=S.plant}
 ["#plant-sel","#plant-sel-m"].forEach(id=>$(id).addEventListener("change",e=>{S.plant=e.target.value;try{localStorage.setItem("dus-plant",S.plant)}catch(e){}applyPlant();prefillDip();renderAll()}));
